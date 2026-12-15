@@ -183,11 +183,76 @@ const STYLES_BY_OBJECTIVE = {
   ],
 };
 
+// Options rapides (chips) injectées dans le prompt pour affiner l'aménagement.
+// `prompt` = segment anglais ajouté à "Design details"; `label` = UI FR.
+const REFINE_CHIPS_BY_OBJECTIVE = {
+  declutter: [
+    { id: 'clean-floor', label: 'Sols nettoyés', prompt: 'spotless clean floors, no dust, no stains' },
+    { id: 'white-walls', label: 'Murs blancs', prompt: 'freshly painted white walls' },
+    { id: 'bright-light', label: 'Lumière vive', prompt: 'bright natural daylight, well-lit space' },
+    { id: 'open-curtains', label: 'Rideaux ouverts', prompt: 'curtains and blinds fully open' },
+    { id: 'neutral-floor', label: 'Sol neutre', prompt: 'neutral light wood or beige tile floor' },
+    { id: 'no-decor', label: 'Zéro décoration', prompt: 'no decorative objects, no wall art, no plants' },
+  ],
+  furnish: [
+    { id: 'cozy', label: 'Ambiance cosy', prompt: 'warm cozy atmosphere, soft textiles' },
+    { id: 'minimal', label: 'Minimaliste', prompt: 'minimalist layout, few essential pieces, uncluttered' },
+    { id: 'family', label: 'Familial', prompt: 'family-friendly layout, practical and welcoming' },
+    { id: 'plants', label: 'Plantes vertes', prompt: 'add several green indoor plants' },
+    { id: 'warm-light', label: 'Lumière chaude', prompt: 'warm ambient lighting, lamps, soft glow' },
+    { id: 'wood-furniture', label: 'Bois naturel', prompt: 'natural wood furniture tones' },
+    { id: 'rug', label: 'Tapis', prompt: 'add a large area rug under the main furniture' },
+    { id: 'art', label: 'Oeuvres murales', prompt: 'add tasteful wall art and framed pictures' },
+    { id: 'curtains', label: 'Rideaux lin', prompt: 'add linen curtains at the windows' },
+    { id: 'no-tv', label: 'Sans TV', prompt: 'no television visible' },
+  ],
+  renovate: [
+    { id: 'parquet', label: 'Parquet chêne', prompt: 'oak parquet flooring, herringbone or straight' },
+    { id: 'tile', label: 'Carrelage grand format', prompt: 'large-format porcelain tile flooring' },
+    { id: 'mat-paint', label: 'Peinture mate', prompt: 'matte paint finish on walls' },
+    { id: 'spots', label: 'Spots LED', prompt: 'recessed LED ceiling spotlights' },
+    { id: 'open-kitchen', label: 'Cuisine ouverte', prompt: 'open-plan kitchen layout' },
+    { id: 'warm-tones', label: 'Tons chauds', prompt: 'warm color palette: beige, terracotta, wood' },
+    { id: 'cool-tones', label: 'Tons froids', prompt: 'cool color palette: white, grey, light blue' },
+    { id: 'high-end', label: 'Haut de gamme', prompt: 'high-end premium materials and finishes' },
+  ],
+  build: [
+    { id: 'pool', label: 'Piscine', prompt: 'add an outdoor swimming pool' },
+    { id: 'terrace', label: 'Terrasse bois', prompt: 'add a wooden deck terrace' },
+    { id: 'pergola', label: 'Pergola', prompt: 'add a pergola with climbing plants' },
+    { id: 'garden', label: 'Jardin paysager', prompt: 'landscaped garden around the building' },
+    { id: 'garage', label: 'Garage', prompt: 'add an attached garage' },
+    { id: 'large-windows', label: 'Grandes baies', prompt: 'large glass windows and sliding doors' },
+  ],
+  implant: [
+    { id: 'garden-around', label: 'Jardin autour', prompt: 'landscaped garden surrounding the building' },
+    { id: 'access-path', label: 'Allée d’accès', prompt: 'paved access path from the road to the entrance' },
+    { id: 'parking', label: 'Parking', prompt: 'parking area for one or two vehicles' },
+    { id: 'tropical-veg', label: 'Végétation tropicale', prompt: 'tropical vegetation: palm trees, flamboyants' },
+    { id: 'fence', label: 'Clôture', prompt: 'low perimeter fence or hedge around the plot' },
+  ],
+  render3d: [
+    { id: 'pool-3d', label: 'Piscine', prompt: 'swimming pool in front of the house' },
+    { id: 'varangue', label: 'Varangue', prompt: 'wide covered varangue / veranda' },
+    { id: 'persiennes', label: 'Persiennes', prompt: 'wooden louvered shutters (persiennes)' },
+    { id: 'tropical-veg', label: 'Végétation tropicale', prompt: 'tropical vegetation around the house' },
+    { id: 'terrace-3d', label: 'Terrasse', prompt: 'wooden terrace deck' },
+  ],
+  'build-from-plan': [
+    { id: 'pool-bfp', label: 'Piscine', prompt: 'swimming pool in front of the house' },
+    { id: 'varangue-bfp', label: 'Varangue', prompt: 'wide covered varangue / veranda' },
+    { id: 'persiennes-bfp', label: 'Persiennes', prompt: 'wooden louvered shutters (persiennes)' },
+    { id: 'tropical-veg-bfp', label: 'Végétation tropicale', prompt: 'tropical vegetation around the house' },
+    { id: 'terrace-bfp', label: 'Terrasse', prompt: 'wooden terrace deck' },
+  ],
+};
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [mode, setMode] = useState('interior');
   const [objective, setObjective] = useState('declutter');
   const [styleId, setStyleId] = useState(null);
+  const [refineChips, setRefineChips] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
   const [originalPreview, setOriginalPreview] = useState(null);
   const [generatedImage, setGeneratedImage] = useState(null);
@@ -352,6 +417,7 @@ export default function App() {
   const handleObjectiveChange = (newObj) => {
     setObjective(newObj);
     setStyleId(null);
+    setRefineChips([]);
   };
 
   // La caméra native (getUserMedia) renvoie un File — on le passe dans le même
@@ -744,6 +810,11 @@ export default function App() {
     const finalDetails = prompt.trim() || defaultDetail;
     const selectedStyle = (STYLES_BY_OBJECTIVE[objective] || []).find(s => s.id === styleId);
     const styleClause = selectedStyle ? ` Style: ${selectedStyle.label} — ${selectedStyle.desc}.` : "";
+    const availableChips = REFINE_CHIPS_BY_OBJECTIVE[objective] || [];
+    const activeChips = availableChips.filter(c => refineChips.includes(c.id));
+    const chipsClause = activeChips.length > 0
+      ? ` Must include: ${activeChips.map(c => c.prompt).join('; ')}.`
+      : "";
 
     const imageData = originalPreview.split(',')[1];
     const mimeType = selectedFile.type;
@@ -781,7 +852,7 @@ export default function App() {
       const renderClause = isFloorplan
         ? " Rendering: clean flat 2D top-down floor-plan style, orthographic, crisp lines."
         : " Photography: Professional architectural style, 8k, sharp focus.";
-      const fullPrompt = `${objectiveInstruction}. Context: ${contextPrefix}.${styleClause}${refClause}${zoneClause} Design details: ${finalDetails}.${hint}${lockClause}${preservation}${renderClause} Output: ONLY the transformed image, without text.`;
+      const fullPrompt = `${objectiveInstruction}. Context: ${contextPrefix}.${styleClause}${refClause}${zoneClause} Design details: ${finalDetails}.${chipsClause}${hint}${lockClause}${preservation}${renderClause} Output: ONLY the transformed image, without text.`;
       try {
         const res = await fetch('/api/generate', {
           method: 'POST',
@@ -900,6 +971,7 @@ export default function App() {
     if (!objectiveOptions.some(o => o.id === objective)) {
       setObjective(mode === 'floorplan' ? 'furnish' : 'declutter');
       setStyleId(null);
+      setRefineChips([]);
     }
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1297,6 +1369,30 @@ export default function App() {
                       : "Ex: Parquet en chêne, style industriel, tons chauds..."
                   }
                 />
+                {(REFINE_CHIPS_BY_OBJECTIVE[objective] || []).length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[9px] font-bold uppercase text-slate-400 tracking-wider">Options rapides</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {REFINE_CHIPS_BY_OBJECTIVE[objective].map(chip => {
+                        const active = refineChips.includes(chip.id);
+                        return (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            onClick={() => setRefineChips(prev => active ? prev.filter(id => id !== chip.id) : [...prev, chip.id])}
+                            className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition-all ${
+                              active
+                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                                : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600'
+                            }`}
+                          >
+                            {active ? '✓ ' : '+ '}{chip.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <button
                   onClick={generateTransformation}
                   disabled={isGenerating || !originalPreview || !user}
@@ -1480,6 +1576,7 @@ export default function App() {
                         setMode(item.mode || 'interior');
                         setObjective(item.objective || 'declutter');
                         setStyleId(item.styleId || null);
+                        setRefineChips([]);
                         setVariants(null);
                         setSelectedVariantIdx(0);
                         setSelectedFile({ type: 'image/jpeg' });
