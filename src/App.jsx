@@ -183,69 +183,263 @@ const STYLES_BY_OBJECTIVE = {
   ],
 };
 
-// Options rapides (chips) injectées dans le prompt pour affiner l'aménagement.
-// `prompt` = segment anglais ajouté à "Design details"; `label` = UI FR.
-const REFINE_CHIPS_BY_OBJECTIVE = {
+// Options d'affinage structurées par catégorie, injectées dans le prompt.
+// Chaque chip a `id`, `label` (FR, UI), `prompt` (EN, segment pour Gemini).
+// Row rapide = quelques chips essentiels ; modal "Plus d'options" = catégories complètes.
+const REFINE_CATEGORIES_BY_OBJECTIVE = {
   declutter: [
-    { id: 'clean-floor', label: 'Sols nettoyés', prompt: 'spotless clean floors, no dust, no stains' },
-    { id: 'white-walls', label: 'Murs blancs', prompt: 'freshly painted white walls' },
-    { id: 'bright-light', label: 'Lumière vive', prompt: 'bright natural daylight, well-lit space' },
-    { id: 'open-curtains', label: 'Rideaux ouverts', prompt: 'curtains and blinds fully open' },
-    { id: 'neutral-floor', label: 'Sol neutre', prompt: 'neutral light wood or beige tile floor' },
-    { id: 'no-decor', label: 'Zéro décoration', prompt: 'no decorative objects, no wall art, no plants' },
+    { cat: 'Nettoyage', chips: [
+      { id: 'clean-floor', label: 'Sols nettoyés', prompt: 'spotless clean floors, no dust, no stains' },
+      { id: 'wiped-surfaces', label: 'Surfaces essuyées', prompt: 'all surfaces wiped clean and dust-free' },
+      { id: 'no-decor', label: 'Zéro décoration', prompt: 'no decorative objects, no wall art, no plants' },
+      { id: 'no-personal', label: 'Objets personnels retirés', prompt: 'all personal items removed (photos, clothes, toys)' },
+    ]},
+    { cat: 'Murs & sols', chips: [
+      { id: 'white-walls', label: 'Murs blancs', prompt: 'freshly painted white walls' },
+      { id: 'neutral-walls', label: 'Murs neutres', prompt: 'neutral beige or light grey walls' },
+      { id: 'neutral-floor', label: 'Sol neutre', prompt: 'neutral light wood or beige tile floor' },
+      { id: 'light-wood-floor', label: 'Parquet clair', prompt: 'light wood flooring' },
+    ]},
+    { cat: 'Lumière', chips: [
+      { id: 'bright-light', label: 'Lumière vive', prompt: 'bright natural daylight, well-lit space' },
+      { id: 'open-curtains', label: 'Rideaux ouverts', prompt: 'curtains and blinds fully open' },
+      { id: 'no-curtains', label: 'Sans rideaux', prompt: 'no curtains, bare windows' },
+    ]},
   ],
   furnish: [
-    { id: 'cozy', label: 'Ambiance cosy', prompt: 'warm cozy atmosphere, soft textiles' },
-    { id: 'minimal', label: 'Minimaliste', prompt: 'minimalist layout, few essential pieces, uncluttered' },
-    { id: 'family', label: 'Familial', prompt: 'family-friendly layout, practical and welcoming' },
-    { id: 'plants', label: 'Plantes vertes', prompt: 'add several green indoor plants' },
-    { id: 'warm-light', label: 'Lumière chaude', prompt: 'warm ambient lighting, lamps, soft glow' },
-    { id: 'wood-furniture', label: 'Bois naturel', prompt: 'natural wood furniture tones' },
-    { id: 'rug', label: 'Tapis', prompt: 'add a large area rug under the main furniture' },
-    { id: 'art', label: 'Oeuvres murales', prompt: 'add tasteful wall art and framed pictures' },
-    { id: 'curtains', label: 'Rideaux lin', prompt: 'add linen curtains at the windows' },
-    { id: 'no-tv', label: 'Sans TV', prompt: 'no television visible' },
+    { cat: 'Ambiance', chips: [
+      { id: 'cozy', label: 'Cosy', prompt: 'warm cozy atmosphere, soft textiles' },
+      { id: 'minimal', label: 'Minimaliste', prompt: 'minimalist layout, few essential pieces, uncluttered' },
+      { id: 'family', label: 'Familial', prompt: 'family-friendly layout, practical and welcoming' },
+      { id: 'luxurious', label: 'Luxueux', prompt: 'luxurious high-end feel, premium materials' },
+      { id: 'zen', label: 'Zen', prompt: 'calm zen atmosphere, natural materials, soft lines' },
+      { id: 'vibrant', label: 'Chaleureux', prompt: 'warm and vibrant atmosphere' },
+    ]},
+    { cat: 'Mobilier', chips: [
+      { id: 'sofa-fabric', label: 'Canapé tissu', prompt: 'fabric sofa in neutral tones' },
+      { id: 'sofa-leather', label: 'Canapé cuir', prompt: 'leather sofa, elegant and durable' },
+      { id: 'coffee-table', label: 'Table basse bois', prompt: 'wooden coffee table at the center' },
+      { id: 'dining-table', label: 'Table à manger', prompt: 'dining table with chairs' },
+      { id: 'bookshelf', label: 'Bibliothèque', prompt: 'tall bookshelf against a wall' },
+      { id: 'sideboard', label: 'Buffet / console', prompt: 'low sideboard or console against a wall' },
+      { id: 'no-tv', label: 'Sans TV', prompt: 'no television visible' },
+      { id: 'with-tv', label: 'TV murale', prompt: 'wall-mounted flat-screen TV' },
+    ]},
+    { cat: 'Matériaux', chips: [
+      { id: 'wood-furniture', label: 'Bois naturel', prompt: 'natural wood furniture tones' },
+      { id: 'dark-wood', label: 'Bois foncé', prompt: 'dark walnut or ebony wood finishes' },
+      { id: 'metal-black', label: 'Métal noir', prompt: 'matte black metal accents' },
+      { id: 'marble', label: 'Marbre', prompt: 'marble accents (table top, console)' },
+      { id: 'rattan', label: 'Rotin', prompt: 'rattan and wicker furniture elements' },
+    ]},
+    { cat: 'Éclairage', chips: [
+      { id: 'warm-light', label: 'Lumière chaude', prompt: 'warm ambient lighting, lamps, soft glow' },
+      { id: 'cool-light', label: 'Lumière froide', prompt: 'cool white lighting, bright and modern' },
+      { id: 'pendant-light', label: 'Suspension design', prompt: 'designer pendant light above the main area' },
+      { id: 'floor-lamp', label: 'Lampadaire', prompt: 'elegant floor lamp in a corner' },
+      { id: 'table-lamps', label: 'Lampes d’appoint', prompt: 'table lamps on side tables' },
+    ]},
+    { cat: 'Couleurs', chips: [
+      { id: 'warm-tones', label: 'Tons chauds', prompt: 'warm palette: beige, terracotta, caramel' },
+      { id: 'cool-tones', label: 'Tons froids', prompt: 'cool palette: white, grey, light blue' },
+      { id: 'earth-tones', label: 'Tons terreux', prompt: 'earth tones: ochre, olive, clay' },
+      { id: 'pastel', label: 'Pastel', prompt: 'soft pastel color accents' },
+      { id: 'bold-accent', label: 'Accent coloré', prompt: 'one bold color accent (cushion, art)' },
+    ]},
+    { cat: 'Décoration', chips: [
+      { id: 'plants', label: 'Plantes vertes', prompt: 'add several green indoor plants' },
+      { id: 'rug', label: 'Tapis', prompt: 'add a large area rug under the main furniture' },
+      { id: 'art', label: 'Oeuvres murales', prompt: 'add tasteful wall art and framed pictures' },
+      { id: 'curtains', label: 'Rideaux lin', prompt: 'add linen curtains at the windows' },
+      { id: 'mirror', label: 'Miroir', prompt: 'large decorative mirror on a wall' },
+      { id: 'cushions', label: 'Coussins', prompt: 'decorative cushions on the sofa' },
+      { id: 'throw-blanket', label: 'Plaid', prompt: 'a throw blanket draped on the sofa' },
+    ]},
   ],
   renovate: [
-    { id: 'parquet', label: 'Parquet chêne', prompt: 'oak parquet flooring, herringbone or straight' },
-    { id: 'tile', label: 'Carrelage grand format', prompt: 'large-format porcelain tile flooring' },
-    { id: 'mat-paint', label: 'Peinture mate', prompt: 'matte paint finish on walls' },
-    { id: 'spots', label: 'Spots LED', prompt: 'recessed LED ceiling spotlights' },
-    { id: 'open-kitchen', label: 'Cuisine ouverte', prompt: 'open-plan kitchen layout' },
-    { id: 'warm-tones', label: 'Tons chauds', prompt: 'warm color palette: beige, terracotta, wood' },
-    { id: 'cool-tones', label: 'Tons froids', prompt: 'cool color palette: white, grey, light blue' },
-    { id: 'high-end', label: 'Haut de gamme', prompt: 'high-end premium materials and finishes' },
+    { cat: 'Sols', chips: [
+      { id: 'parquet', label: 'Parquet chêne', prompt: 'oak parquet flooring, herringbone or straight' },
+      { id: 'parquet-point', label: 'Point de Hongrie', prompt: 'herringbone oak parquet flooring' },
+      { id: 'tile', label: 'Carrelage grand format', prompt: 'large-format porcelain tile flooring' },
+      { id: 'concrete-floor', label: 'Béton ciré', prompt: 'polished concrete flooring' },
+      { id: 'vinyl', label: 'Lame PVC', prompt: 'luxury vinyl plank flooring' },
+    ]},
+    { cat: 'Murs & peinture', chips: [
+      { id: 'mat-paint', label: 'Peinture mate', prompt: 'matte paint finish on walls' },
+      { id: 'satin-paint', label: 'Peinture satinée', prompt: 'satin finish paint on walls' },
+      { id: 'wall-panel', label: 'Lambris bois', prompt: 'wooden wall paneling accent' },
+      { id: 'wall-stone', label: 'Pierre apparente', prompt: 'exposed stone accent wall' },
+      { id: 'molding', label: 'Moulures', prompt: 'classic crown moldings' },
+    ]},
+    { cat: 'Éclairage', chips: [
+      { id: 'spots', label: 'Spots LED', prompt: 'recessed LED ceiling spotlights' },
+      { id: 'cove-light', label: 'Corniche lumineuse', prompt: 'indirect LED cove lighting around the ceiling' },
+      { id: 'pendant-reno', label: 'Suspension', prompt: 'designer pendant light fixture' },
+    ]},
+    { cat: 'Agencement', chips: [
+      { id: 'open-kitchen', label: 'Cuisine ouverte', prompt: 'open-plan kitchen layout' },
+      { id: 'kitchen-island', label: 'Îlot central', prompt: 'central kitchen island with seating' },
+      { id: 'walk-in-shower', label: 'Douche à l’italienne', prompt: 'walk-in shower with glass panel' },
+    ]},
+    { cat: 'Couleurs', chips: [
+      { id: 'warm-tones-r', label: 'Tons chauds', prompt: 'warm color palette: beige, terracotta, wood' },
+      { id: 'cool-tones-r', label: 'Tons froids', prompt: 'cool color palette: white, grey, light blue' },
+      { id: 'monochrome', label: 'Monochrome', prompt: 'monochromatic white and grey palette' },
+      { id: 'high-end', label: 'Haut de gamme', prompt: 'high-end premium materials and finishes' },
+    ]},
   ],
   build: [
-    { id: 'pool', label: 'Piscine', prompt: 'add an outdoor swimming pool' },
-    { id: 'terrace', label: 'Terrasse bois', prompt: 'add a wooden deck terrace' },
-    { id: 'pergola', label: 'Pergola', prompt: 'add a pergola with climbing plants' },
-    { id: 'garden', label: 'Jardin paysager', prompt: 'landscaped garden around the building' },
-    { id: 'garage', label: 'Garage', prompt: 'add an attached garage' },
-    { id: 'large-windows', label: 'Grandes baies', prompt: 'large glass windows and sliding doors' },
+    { cat: 'Extensions', chips: [
+      { id: 'pool', label: 'Piscine', prompt: 'add an outdoor swimming pool' },
+      { id: 'terrace', label: 'Terrasse bois', prompt: 'add a wooden deck terrace' },
+      { id: 'pergola', label: 'Pergola', prompt: 'add a pergola with climbing plants' },
+      { id: 'garage', label: 'Garage', prompt: 'add an attached garage' },
+      { id: 'carport', label: 'Carport', prompt: 'add an open carport for vehicles' },
+      { id: 'veranda', label: 'Véranda', prompt: 'add a glass veranda extension' },
+    ]},
+    { cat: 'Façade', chips: [
+      { id: 'large-windows', label: 'Grandes baies', prompt: 'large glass windows and sliding doors' },
+      { id: 'wood-cladding', label: 'Bardage bois', prompt: 'wooden cladding on the facade' },
+      { id: 'white-render', label: 'Enduit blanc', prompt: 'smooth white rendered facade' },
+    ]},
+    { cat: 'Extérieur', chips: [
+      { id: 'garden', label: 'Jardin paysager', prompt: 'landscaped garden around the building' },
+      { id: 'driveway', label: 'Allée pavée', prompt: 'paved driveway from the road' },
+      { id: 'outdoor-light', label: 'Éclairage extérieur', prompt: 'soft outdoor landscape lighting' },
+    ]},
   ],
   implant: [
-    { id: 'garden-around', label: 'Jardin autour', prompt: 'landscaped garden surrounding the building' },
-    { id: 'access-path', label: 'Allée d’accès', prompt: 'paved access path from the road to the entrance' },
-    { id: 'parking', label: 'Parking', prompt: 'parking area for one or two vehicles' },
-    { id: 'tropical-veg', label: 'Végétation tropicale', prompt: 'tropical vegetation: palm trees, flamboyants' },
-    { id: 'fence', label: 'Clôture', prompt: 'low perimeter fence or hedge around the plot' },
+    { cat: 'Terrain', chips: [
+      { id: 'garden-around', label: 'Jardin autour', prompt: 'landscaped garden surrounding the building' },
+      { id: 'tropical-veg', label: 'Végétation tropicale', prompt: 'tropical vegetation: palm trees, flamboyants' },
+      { id: 'lawn', label: 'Pelouse', prompt: 'manicured lawn around the building' },
+      { id: 'fence', label: 'Clôture', prompt: 'low perimeter fence or hedge around the plot' },
+    ]},
+    { cat: 'Accès', chips: [
+      { id: 'access-path', label: 'Allée d’accès', prompt: 'paved access path from the road to the entrance' },
+      { id: 'parking', label: 'Parking', prompt: 'parking area for one or two vehicles' },
+      { id: 'gate', label: 'Portail', prompt: 'entrance gate at the property line' },
+    ]},
   ],
   render3d: [
-    { id: 'pool-3d', label: 'Piscine', prompt: 'swimming pool in front of the house' },
-    { id: 'varangue', label: 'Varangue', prompt: 'wide covered varangue / veranda' },
-    { id: 'persiennes', label: 'Persiennes', prompt: 'wooden louvered shutters (persiennes)' },
-    { id: 'tropical-veg', label: 'Végétation tropicale', prompt: 'tropical vegetation around the house' },
-    { id: 'terrace-3d', label: 'Terrasse', prompt: 'wooden terrace deck' },
+    { cat: 'Éléments', chips: [
+      { id: 'pool-3d', label: 'Piscine', prompt: 'swimming pool in front of the house' },
+      { id: 'varangue', label: 'Varangue', prompt: 'wide covered varangue / veranda' },
+      { id: 'persiennes', label: 'Persiennes', prompt: 'wooden louvered shutters (persiennes)' },
+      { id: 'tropical-veg', label: 'Végétation tropicale', prompt: 'tropical vegetation around the house' },
+      { id: 'terrace-3d', label: 'Terrasse', prompt: 'wooden terrace deck' },
+      { id: 'carport-3d', label: 'Carport', prompt: 'open carport attached to the house' },
+    ]},
   ],
   'build-from-plan': [
-    { id: 'pool-bfp', label: 'Piscine', prompt: 'swimming pool in front of the house' },
-    { id: 'varangue-bfp', label: 'Varangue', prompt: 'wide covered varangue / veranda' },
-    { id: 'persiennes-bfp', label: 'Persiennes', prompt: 'wooden louvered shutters (persiennes)' },
-    { id: 'tropical-veg-bfp', label: 'Végétation tropicale', prompt: 'tropical vegetation around the house' },
-    { id: 'terrace-bfp', label: 'Terrasse', prompt: 'wooden terrace deck' },
+    { cat: 'Éléments', chips: [
+      { id: 'pool-bfp', label: 'Piscine', prompt: 'swimming pool in front of the house' },
+      { id: 'varangue-bfp', label: 'Varangue', prompt: 'wide covered varangue / veranda' },
+      { id: 'persiennes-bfp', label: 'Persiennes', prompt: 'wooden louvered shutters (persiennes)' },
+      { id: 'tropical-veg-bfp', label: 'Végétation tropicale', prompt: 'tropical vegetation around the house' },
+      { id: 'terrace-bfp', label: 'Terrasse', prompt: 'wooden terrace deck' },
+      { id: 'carport-bfp', label: 'Carport', prompt: 'open carport attached to the house' },
+    ]},
   ],
 };
+
+// IDs des chips affichés dans la rangée rapide sous Précisions (par objectif).
+const QUICK_CHIP_IDS_BY_OBJECTIVE = {
+  declutter: ['clean-floor', 'white-walls', 'bright-light', 'open-curtains', 'neutral-floor', 'no-decor'],
+  furnish: ['cozy', 'minimal', 'plants', 'warm-light', 'wood-furniture', 'rug', 'art', 'no-tv'],
+  renovate: ['parquet', 'tile', 'mat-paint', 'spots', 'open-kitchen', 'warm-tones-r', 'cool-tones-r', 'high-end'],
+  build: ['pool', 'terrace', 'pergola', 'garden', 'garage', 'large-windows'],
+  implant: ['garden-around', 'access-path', 'parking', 'tropical-veg', 'fence'],
+  render3d: ['pool-3d', 'varangue', 'persiennes', 'tropical-veg', 'terrace-3d'],
+  'build-from-plan': ['pool-bfp', 'varangue-bfp', 'persiennes-bfp', 'tropical-veg-bfp', 'terrace-bfp'],
+};
+
+// Aplatit toutes les chips d'un objectif (pour résolution par id).
+const flattenChips = (objective) => {
+  const cats = REFINE_CATEGORIES_BY_OBJECTIVE[objective] || [];
+  return cats.flatMap(c => c.chips);
+};
+
+// Chips contextuels par type de pièce détecté par l'IA (objectif "furnish" surtout).
+// Pour que les chips restent résolvables en prompt, on les ajoute au pool.
+const ROOM_SPECIFIC_CHIPS = {
+  salon: [
+    { id: 'r-sofa-sectional', label: 'Canapé d’angle', prompt: 'large sectional sofa for the living room' },
+    { id: 'r-sofa-2seat', label: 'Canapé 2 places', prompt: 'compact two-seater sofa' },
+    { id: 'r-armchairs', label: 'Fauteuils', prompt: 'a pair of accent armchairs' },
+    { id: 'r-coffee-table-round', label: 'Table basse ronde', prompt: 'round coffee table' },
+    { id: 'r-tv-unit', label: 'Meuble TV', prompt: 'low TV media console' },
+    { id: 'r-bookshelf', label: 'Bibliothèque', prompt: 'open bookshelf against the wall' },
+    { id: 'r-fireplace', label: 'Cheminée', prompt: 'modern fireplace as a focal point' },
+    { id: 'r-reading-corner', label: 'Coin lecture', prompt: 'cozy reading corner with lamp and chair' },
+  ],
+  cuisine: [
+    { id: 'r-island', label: 'Îlot central', prompt: 'central kitchen island with stools' },
+    { id: 'r-barstools', label: 'Tabourets de bar', prompt: 'bar stools along the counter' },
+    { id: 'r-pendant-cook', label: 'Suspensions au-dessus', prompt: 'pendant lights hanging above the island' },
+    { id: 'r-open-shelves', label: 'Étagères ouvertes', prompt: 'open wooden shelves with dishes' },
+    { id: 'r-marble-counter', label: 'Plan marbre', prompt: 'marble kitchen countertop' },
+    { id: 'r-wood-counter', label: 'Plan bois', prompt: 'wooden butcher-block countertop' },
+    { id: 'r-matte-cabinets', label: 'Façades mates', prompt: 'matte finish cabinet fronts' },
+    { id: 'r-metro-tile', label: 'Carrelage métro', prompt: 'white metro tile backsplash' },
+  ],
+  chambre: [
+    { id: 'r-bed-double', label: 'Lit double', prompt: 'queen or king size double bed' },
+    { id: 'r-bed-single', label: 'Lit simple', prompt: 'single bed' },
+    { id: 'r-headboard', label: 'Tête de lit capitonnée', prompt: 'upholstered headboard' },
+    { id: 'r-nightstands', label: 'Tables de chevet', prompt: 'matching nightstands with lamps' },
+    { id: 'r-wardrobe', label: 'Dressing', prompt: 'large wardrobe or built-in closet' },
+    { id: 'r-cozy-bedding', label: 'Linge cosy', prompt: 'layered cozy bedding with cushions and throw' },
+    { id: 'r-bedroom-rug', label: 'Tapis moelleux', prompt: 'soft rug at the foot of the bed' },
+  ],
+  'salle-de-bain': [
+    { id: 'r-walk-in-shower', label: 'Douche italienne', prompt: 'walk-in shower with glass panel' },
+    { id: 'r-bathtub', label: 'Baignoire îlot', prompt: 'freestanding bathtub' },
+    { id: 'r-double-sink', label: 'Double vasque', prompt: 'double vanity with two sinks' },
+    { id: 'r-marble-bath', label: 'Marbre', prompt: 'marble bathroom finishes' },
+    { id: 'r-mirror-lit', label: 'Miroir lumineux', prompt: 'backlit LED bathroom mirror' },
+    { id: 'r-towels', label: 'Linge blanc', prompt: 'neatly folded white towels on display' },
+  ],
+  bureau: [
+    { id: 'r-desk', label: 'Bureau bois', prompt: 'wooden desk facing the window' },
+    { id: 'r-office-chair', label: 'Chaise ergonomique', prompt: 'ergonomic office chair' },
+    { id: 'r-office-shelves', label: 'Étagères murales', prompt: 'wall-mounted shelves with books' },
+    { id: 'r-desk-lamp', label: 'Lampe de bureau', prompt: 'elegant desk lamp' },
+    { id: 'r-pinboard', label: 'Tableau mural', prompt: 'cork pinboard or whiteboard on the wall' },
+  ],
+  'salle-a-manger': [
+    { id: 'r-dining-6', label: 'Table 6 personnes', prompt: 'dining table for six' },
+    { id: 'r-dining-chairs', label: 'Chaises assorties', prompt: 'set of matching dining chairs' },
+    { id: 'r-pendant-dining', label: 'Suspension centrale', prompt: 'statement pendant light above the table' },
+    { id: 'r-sideboard-dining', label: 'Buffet', prompt: 'sideboard against the wall' },
+  ],
+  entree: [
+    { id: 'r-console', label: 'Console', prompt: 'slim console table' },
+    { id: 'r-coat-rack', label: 'Portemanteau', prompt: 'wall-mounted coat rack' },
+    { id: 'r-shoe-storage', label: 'Range-chaussures', prompt: 'low shoe storage bench' },
+    { id: 'r-entry-mirror', label: 'Miroir entrée', prompt: 'tall mirror in the entryway' },
+  ],
+  exterieur: [
+    { id: 'r-outdoor-sofa', label: 'Salon de jardin', prompt: 'outdoor lounge furniture with cushions' },
+    { id: 'r-dining-outdoor', label: 'Table extérieure', prompt: 'outdoor dining table and chairs' },
+    { id: 'r-bbq', label: 'Barbecue', prompt: 'outdoor barbecue area' },
+    { id: 'r-hammock', label: 'Hamac', prompt: 'hammock between two trees' },
+    { id: 'r-tropical', label: 'Plantes tropicales', prompt: 'lush tropical plants' },
+  ],
+};
+
+const ROOM_LABELS = {
+  salon: 'Salon',
+  cuisine: 'Cuisine',
+  chambre: 'Chambre',
+  'salle-de-bain': 'Salle de bain',
+  bureau: 'Bureau',
+  'salle-a-manger': 'Salle à manger',
+  entree: 'Entrée',
+  exterieur: 'Extérieur',
+};
+
+const DETECT_ROOM_PROMPT = `Tu analyses une photo d'intérieur ou d'extérieur immobilier. Réponds par UN SEUL mot parmi cette liste exacte : salon, cuisine, chambre, salle-de-bain, bureau, salle-a-manger, entree, exterieur, autre. Rien d'autre, aucune explication, aucune ponctuation.`;
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -253,6 +447,9 @@ export default function App() {
   const [objective, setObjective] = useState('declutter');
   const [styleId, setStyleId] = useState(null);
   const [refineChips, setRefineChips] = useState([]);
+  const [showRefineModal, setShowRefineModal] = useState(false);
+  const [detectedRoom, setDetectedRoom] = useState(null);
+  const [isDetectingRoom, setIsDetectingRoom] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [originalPreview, setOriginalPreview] = useState(null);
   const [generatedImage, setGeneratedImage] = useState(null);
@@ -418,6 +615,31 @@ export default function App() {
     setObjective(newObj);
     setStyleId(null);
     setRefineChips([]);
+    setDetectedRoom(null);
+  };
+
+  const detectRoomType = async () => {
+    if (!originalPreview || isDetectingRoom) return;
+    setIsDetectingRoom(true);
+    setError(null);
+    try {
+      const imageData = originalPreview.split(',')[1];
+      const mimeType = (selectedFile && selectedFile.type) || 'image/jpeg';
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ analyze: true, prompt: DETECT_ROOM_PROMPT, mimeType, imageData, userApiKey: userApiKey || undefined })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Analyse impossible');
+      const raw = (data.text || '').toLowerCase().trim();
+      const match = Object.keys(ROOM_LABELS).find(k => raw.includes(k));
+      setDetectedRoom(match || 'autre');
+    } catch (e) {
+      setError('Détection pièce : ' + (e.message || 'erreur inconnue'));
+    } finally {
+      setIsDetectingRoom(false);
+    }
   };
 
   // La caméra native (getUserMedia) renvoie un File — on le passe dans le même
@@ -810,7 +1032,8 @@ export default function App() {
     const finalDetails = prompt.trim() || defaultDetail;
     const selectedStyle = (STYLES_BY_OBJECTIVE[objective] || []).find(s => s.id === styleId);
     const styleClause = selectedStyle ? ` Style: ${selectedStyle.label} — ${selectedStyle.desc}.` : "";
-    const availableChips = REFINE_CHIPS_BY_OBJECTIVE[objective] || [];
+    const roomChips = detectedRoom ? (ROOM_SPECIFIC_CHIPS[detectedRoom] || []) : [];
+    const availableChips = [...flattenChips(objective), ...roomChips];
     const activeChips = availableChips.filter(c => refineChips.includes(c.id));
     const chipsClause = activeChips.length > 0
       ? ` Must include: ${activeChips.map(c => c.prompt).join('; ')}.`
@@ -972,6 +1195,7 @@ export default function App() {
       setObjective(mode === 'floorplan' ? 'furnish' : 'declutter');
       setStyleId(null);
       setRefineChips([]);
+      setDetectedRoom(null);
     }
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1369,30 +1593,89 @@ export default function App() {
                       : "Ex: Parquet en chêne, style industriel, tons chauds..."
                   }
                 />
-                {(REFINE_CHIPS_BY_OBJECTIVE[objective] || []).length > 0 && (
+                {mode === 'interior' && originalPreview && (
                   <div className="space-y-2">
-                    <p className="text-[9px] font-bold uppercase text-slate-400 tracking-wider">Options rapides</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {REFINE_CHIPS_BY_OBJECTIVE[objective].map(chip => {
-                        const active = refineChips.includes(chip.id);
-                        return (
-                          <button
-                            key={chip.id}
-                            type="button"
-                            onClick={() => setRefineChips(prev => active ? prev.filter(id => id !== chip.id) : [...prev, chip.id])}
-                            className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition-all ${
-                              active
-                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
-                                : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600'
-                            }`}
-                          >
-                            {active ? '✓ ' : '+ '}{chip.label}
-                          </button>
-                        );
-                      })}
+                    <div className="flex items-center justify-between">
+                      <p className="text-[9px] font-bold uppercase text-slate-400 tracking-wider">Pièce détectée</p>
+                      <button
+                        type="button"
+                        onClick={detectRoomType}
+                        disabled={isDetectingRoom}
+                        className="text-[10px] font-bold text-indigo-600 hover:text-indigo-700 disabled:opacity-50 flex items-center gap-1"
+                      >
+                        {isDetectingRoom ? <><Loader2 className="animate-spin w-3 h-3" /> Analyse...</> : (detectedRoom ? 'Relancer l’analyse' : '🔍 Détecter la pièce')}
+                      </button>
                     </div>
+                    {detectedRoom && detectedRoom !== 'autre' && ROOM_SPECIFIC_CHIPS[detectedRoom] && (
+                      <>
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700">
+                          <span>✨ {ROOM_LABELS[detectedRoom]}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {ROOM_SPECIFIC_CHIPS[detectedRoom].map(chip => {
+                            const active = refineChips.includes(chip.id);
+                            return (
+                              <button
+                                key={chip.id}
+                                type="button"
+                                onClick={() => setRefineChips(prev => active ? prev.filter(id => id !== chip.id) : [...prev, chip.id])}
+                                className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition-all ${
+                                  active
+                                    ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                                    : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:border-emerald-400'
+                                }`}
+                              >
+                                {active ? '✓ ' : '+ '}{chip.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                    {detectedRoom === 'autre' && (
+                      <p className="text-[10px] text-slate-400 italic">Pièce non reconnue — utilise les options rapides ci-dessous.</p>
+                    )}
                   </div>
                 )}
+                {(REFINE_CATEGORIES_BY_OBJECTIVE[objective] || []).length > 0 && (() => {
+                  const allChips = flattenChips(objective);
+                  const quickIds = QUICK_CHIP_IDS_BY_OBJECTIVE[objective] || [];
+                  const quickChips = quickIds.map(id => allChips.find(c => c.id === id)).filter(Boolean);
+                  const extraActive = refineChips.filter(id => !quickIds.includes(id)).length;
+                  return (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[9px] font-bold uppercase text-slate-400 tracking-wider">Options rapides</p>
+                        <button
+                          type="button"
+                          onClick={() => setShowRefineModal(true)}
+                          className="text-[10px] font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
+                        >
+                          Plus d'options {extraActive > 0 && <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[8px]">+{extraActive}</span>}
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {quickChips.map(chip => {
+                          const active = refineChips.includes(chip.id);
+                          return (
+                            <button
+                              key={chip.id}
+                              type="button"
+                              onClick={() => setRefineChips(prev => active ? prev.filter(id => id !== chip.id) : [...prev, chip.id])}
+                              className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition-all ${
+                                active
+                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600'
+                              }`}
+                            >
+                              {active ? '✓ ' : '+ '}{chip.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <button
                   onClick={generateTransformation}
                   disabled={isGenerating || !originalPreview || !user}
@@ -1666,6 +1949,72 @@ export default function App() {
           onClose={() => setLightbox(null)}
           onDownload={lightbox === generatedImage ? downloadFile : undefined}
         />
+      )}
+
+      {showRefineModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4" onClick={() => setShowRefineModal(false)}>
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-6 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-indigo-50 rounded-2xl">
+                  <Sparkles className="w-5 h-5 text-indigo-600" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-black text-slate-900">Affiner l'aménagement</h2>
+                  <p className="text-[10px] text-slate-400">Coche toutes les options à inclure dans le rendu</p>
+                </div>
+              </div>
+              <button onClick={() => setShowRefineModal(false)} className="p-2 text-slate-300 hover:text-slate-500 rounded-xl transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-6 space-y-5">
+              {(REFINE_CATEGORIES_BY_OBJECTIVE[objective] || []).map(group => (
+                <div key={group.cat} className="space-y-2">
+                  <h3 className="text-[10px] font-black uppercase text-slate-500 tracking-widest">{group.cat}</h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.chips.map(chip => {
+                      const active = refineChips.includes(chip.id);
+                      return (
+                        <button
+                          key={chip.id}
+                          type="button"
+                          onClick={() => setRefineChips(prev => active ? prev.filter(id => id !== chip.id) : [...prev, chip.id])}
+                          className={`px-3 py-1.5 rounded-full border text-[11px] font-bold transition-all ${
+                            active
+                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600'
+                          }`}
+                        >
+                          {active ? '✓ ' : '+ '}{chip.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center justify-between p-6 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setRefineChips([])}
+                className="text-[11px] font-bold text-slate-500 hover:text-slate-700"
+              >
+                Tout décocher
+              </button>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-slate-500">{refineChips.length} option{refineChips.length > 1 ? 's' : ''} sélectionnée{refineChips.length > 1 ? 's' : ''}</span>
+                <button
+                  type="button"
+                  onClick={() => setShowRefineModal(false)}
+                  className="px-5 py-2 bg-indigo-600 text-white rounded-xl text-[11px] font-black hover:bg-indigo-700 transition-colors"
+                >
+                  Valider
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {showKeyModal && (
