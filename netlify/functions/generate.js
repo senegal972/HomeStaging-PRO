@@ -243,24 +243,24 @@ exports.handler = async (event) => {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Image manquante.' }) };
   }
 
-  // Choix du backend :
-  // - clé utilisateur (saisie dans le modal 🔑) -> AI Studio (comportement historique)
-  // - sinon : si GOOGLE_SERVICE_ACCOUNT_JSON présent -> Vertex AI
-  // - sinon : si GEMINI_API_KEY présent -> AI Studio (fallback transition)
-  // - sinon : erreur config
-  const useUserKey = !!userApiKey;
+  // Choix du backend, dans l'ordre :
+  // 1. Vertex AI (GOOGLE_SERVICE_ACCOUNT_JSON) : facturation Cloud, modèle choisi.
+  //    Prioritaire même quand une clé utilisateur est envoyée, pour qu'un ancien
+  //    localStorage de clé AI Studio ne ramène pas l'erreur "prepayment depleted".
+  // 2. Clé utilisateur modal 🔑 (userApiKey) : AI Studio avec cette clé.
+  // 3. GEMINI_API_KEY du site (fallback transition) : AI Studio.
   const vertexJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
   const studioKey = process.env.GEMINI_API_KEY;
 
   let backend; // 'vertex' | 'ai_studio'
   let credentials; let apiKey;
   try {
-    if (useUserKey) {
-      backend = 'ai_studio';
-      apiKey = userApiKey;
-    } else if (vertexJson) {
+    if (vertexJson) {
       backend = 'vertex';
       credentials = parseServiceAccount(vertexJson);
+    } else if (userApiKey) {
+      backend = 'ai_studio';
+      apiKey = userApiKey;
     } else if (studioKey) {
       backend = 'ai_studio';
       apiKey = studioKey;
