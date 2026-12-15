@@ -624,7 +624,14 @@ export default function App() {
       }
     };
 
-    const results = await Promise.all(Array.from({ length: VARIANT_COUNT }, (_, i) => runOne(i)));
+    // Lots de 2 pour éviter rate limit Vertex AI (us-central1 = 2 req/s typiques).
+    const results = [];
+    for (let i = 0; i < VARIANT_COUNT; i += 2) {
+      const batch = [];
+      for (let j = i; j < Math.min(i + 2, VARIANT_COUNT); j++) batch.push(runOne(j));
+      const r = await Promise.all(batch);
+      results.push(...r);
+    }
     const okOnes = results.filter(Boolean);
     if (okOnes.length === 0) throw new Error("Aucun rendu 3D n'a pu être généré.");
 
@@ -806,9 +813,17 @@ export default function App() {
     };
 
     try {
-      const results = await Promise.all(
-        Array.from({ length: VARIANT_COUNT }, (_, i) => runVariant(i))
-      );
+      // Vertex AI en us-central1 a souvent 2 req/s sur Nano Banana Pro.
+      // 4 appels simultanés font échouer 2 variantes (429 rate limit). On
+      // garde la parallélisation mais par lots de 2 pour laisser le quota
+      // se libérer entre les batchs.
+      const results = [];
+      for (let i = 0; i < VARIANT_COUNT; i += 2) {
+        const batch = [];
+        for (let j = i; j < Math.min(i + 2, VARIANT_COUNT); j++) batch.push(runVariant(j));
+        const r = await Promise.all(batch);
+        results.push(...r);
+      }
       const successes = results.filter(Boolean);
 
       if (successes.length === 0) {

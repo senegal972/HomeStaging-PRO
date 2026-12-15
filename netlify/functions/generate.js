@@ -106,36 +106,57 @@ function parseServiceAccount(json) {
 // =============================================================================
 // Appel Vertex AI : essaie chaque modèle jusqu'à succès ; 404/"not found" -> suivant.
 // =============================================================================
+// Attend un délai exponentiel (ms). Variation ±20% pour éviter thundering herd.
+function sleep(ms) {
+  const jitter = ms * (0.8 + Math.random() * 0.4);
+  return new Promise(r => setTimeout(r, jitter));
+}
+
 async function vertexGenerate(credentials, wantImage, payload) {
   const token = await getAccessToken(credentials);
   const models = wantImage ? VERTEX_IMAGE_MODELS : VERTEX_TEXT_MODELS;
   let lastError = 'Aucun modèle Vertex AI disponible.';
+  let lastStatus = 502;
 
   for (const model of models) {
     const url = `https://${VERTEX_LOCATION}-aiplatform.googleapis.com/v1/projects/${credentials.project_id}/locations/${VERTEX_LOCATION}/publishers/google/models/${model}:generateContent`;
-    let res, data;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
-      data = await res.json();
-    } catch (err) {
-      lastError = err.message;
-      continue;
+
+    // Retry sur 429 (rate limit) et 503 (saturé) — Vertex AI en us-central1 a
+    // souvent 2 req/s sur Nano Banana Pro. 4 variantes parallèles saturent.
+    const maxAttempts = 4;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      let res, data;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        data = await res.json();
+      } catch (err) {
+        lastError = err.message; lastStatus = 502;
+        break; // erreur réseau → on passe au modèle suivant
+      }
+
+      if (res.ok) return { ok: true, data, model };
+
+      lastError = data?.error?.message || `HTTP ${res.status}`;
+      lastStatus = res.status;
+
+      // Rate limit ou indisponible temporaire : backoff 1s, 2s, 4s, puis fin.
+      if ((res.status === 429 || res.status === 503) && attempt < maxAttempts - 1) {
+        await sleep(1000 * Math.pow(2, attempt));
+        continue;
+      }
+      break;
     }
 
-    if (res.ok) return { ok: true, data, model };
-
-    lastError = data?.error?.message || `HTTP ${res.status}`;
-    const retryable = res.status === 404 || /not found|not supported|does not exist|is not supported/i.test(lastError);
-    if (!retryable) return { ok: false, status: res.status, error: lastError };
+    // Erreur persistante : si c'est "modèle introuvable" on tente le suivant,
+    // sinon on arrête (quota définitif, contenu refusé, clé invalide…).
+    const retryable = lastStatus === 404 || /not found|not supported|does not exist|is not supported/i.test(lastError);
+    if (!retryable) return { ok: false, status: lastStatus, error: lastError };
   }
-  return { ok: false, status: 502, error: lastError };
+  return { ok: false, status: lastStatus, error: lastError };
 }
 
 // =============================================================================
