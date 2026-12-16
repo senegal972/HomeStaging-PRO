@@ -549,6 +549,7 @@ export default function App() {
   const [furnitureConstraints, setFurnitureConstraints] = useState([]);
   const [furnitureCustomSpec, setFurnitureCustomSpec] = useState('');
   const [showFurnitureWorkshop, setShowFurnitureWorkshop] = useState(false);
+  const [preCleanZone, setPreCleanZone] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [originalPreview, setOriginalPreview] = useState(null);
   const [generatedImage, setGeneratedImage] = useState(null);
@@ -720,6 +721,7 @@ export default function App() {
     setFurnitureConstraints([]);
     setFurnitureCustomSpec('');
     setShowFurnitureWorkshop(false);
+    setPreCleanZone(false);
   };
 
   const detectRoomType = async () => {
@@ -1106,7 +1108,9 @@ export default function App() {
     let objectiveInstruction = "";
     switch(objective) {
       case 'declutter':
-        objectiveInstruction = "CLEANING AND DECLUTTERING TASK: Remove all existing furniture, boxes, trash, and non-essential objects. Make the space look perfectly clean and empty.";
+        objectiveInstruction = hasDrawing
+          ? "LOCAL CLEANUP TASK: Remove ALL furniture, objects, clutter and decorations found STRICTLY INSIDE the red hand-drawn zone on the annotated image. Replace them with neutral empty floor, wall or counter surface that matches the existing surrounding materials, lighting and perspective, as if nothing had ever been there. Everything OUTSIDE the red zone must stay pixel-identical to IMAGE 1."
+          : "CLEANING AND DECLUTTERING TASK: Remove all existing furniture, boxes, trash, and non-essential objects. Make the space look perfectly clean and empty.";
         break;
       case 'furnish':
         objectiveInstruction = "VIRTUAL STAGING TASK: Add stylish, modern furniture to the empty areas. Create a professional and welcoming layout, without modifying the existing room structure.";
@@ -1158,7 +1162,8 @@ export default function App() {
       const target = hasDrawing
         ? "exactly inside the red hand-drawn zone on the annotated image"
         : "in the most logical empty location in the scene";
-      customFurnitureClause = ` CUSTOM FURNITURE WORKSHOP (highest priority): Design and insert ${furnitureTemplate.prompt} ${target}. ${fnParts.length ? 'Integrated features: ' + fnParts.join(', ') + '.' : ''} ${cstParts.length ? 'Form and layout constraints: ' + cstParts.join('; ') + '.' : ''}${specPart} The furniture must look photorealistic, built-in, perfectly scaled to the real dimensions visible in the photo, and must RESPECT every existing element (walls, windows, appliances, people seating, circulation).`;
+      const preClean = (preCleanZone && hasDrawing) ? ' FIRST, erase every existing object, furniture and clutter found inside the red zone and rebuild a clean empty base (floor, wall, counter) matching the surrounding materials. THEN insert the new furniture on this cleaned base.' : '';
+      customFurnitureClause = ` CUSTOM FURNITURE WORKSHOP (highest priority): Design and insert ${furnitureTemplate.prompt} ${target}.${preClean} ${fnParts.length ? 'Integrated features: ' + fnParts.join(', ') + '.' : ''} ${cstParts.length ? 'Form and layout constraints: ' + cstParts.join('; ') + '.' : ''}${specPart} The furniture must look photorealistic, built-in, perfectly scaled to the real dimensions visible in the photo, and must RESPECT every existing element (walls, windows, appliances, people seating, circulation).`;
     }
 
     const imageData = originalPreview.split(',')[1];
@@ -1235,6 +1240,7 @@ export default function App() {
       // se libérer entre les batchs.
       const results = [];
       for (let i = 0; i < VARIANT_COUNT; i += 2) {
+        if (i > 0) await new Promise(r => setTimeout(r, 2500));
         const batch = [];
         for (let j = i; j < Math.min(i + 2, VARIANT_COUNT); j++) batch.push(runVariant(j));
         const r = await Promise.all(batch);
@@ -1711,10 +1717,16 @@ export default function App() {
                   className="w-full h-20 p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs outline-none focus:ring-2 focus:ring-indigo-500/20 resize-none transition-shadow"
                   placeholder={
                     objective === 'declutter'
-                      ? "Laisser vide pour vider entièrement la pièce..."
+                      ? (hasDrawing ? "Zone dessinée : seul le contenu de la zone rouge sera nettoyé." : "Laisser vide pour vider entièrement la pièce...")
                       : "Ex: Parquet en chêne, style industriel, tons chauds..."
                   }
                 />
+                {objective === 'declutter' && mode === 'interior' && originalPreview && (
+                  <div className={`flex items-center gap-2 text-[10px] font-bold px-3 py-2 rounded-lg ${hasDrawing ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}`}>
+                    <span>{hasDrawing ? '✓' : '💡'}</span>
+                    <span>{hasDrawing ? 'Nettoyage local activé — seule la zone rouge sera vidée, le reste reste intact.' : 'Astuce : dessine une zone (bouton « Dessiner la zone ») pour nettoyer uniquement cette partie.'}</span>
+                  </div>
+                )}
                 {mode === 'interior' && originalPreview && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -1867,6 +1879,19 @@ export default function App() {
                                 <span>{hasDrawing ? '✓' : '⚠'}</span>
                                 <span>{hasDrawing ? 'Zone cible dessinée — le meuble sera inséré dedans.' : 'Conseil : dessine la zone exacte où placer le meuble (bouton « Dessiner la zone » au-dessus de la photo).'}</span>
                               </div>
+                              {hasDrawing && (
+                                <label className="flex items-start gap-2 p-2 bg-white rounded-lg border border-amber-300 cursor-pointer hover:bg-amber-50">
+                                  <input
+                                    type="checkbox"
+                                    checked={preCleanZone}
+                                    onChange={e => setPreCleanZone(e.target.checked)}
+                                    className="mt-0.5 accent-amber-600"
+                                  />
+                                  <span className="text-[10px] text-slate-700 leading-tight">
+                                    <strong>Nettoyer la zone avant d'aménager</strong> — supprime tout ce qui se trouve dans la zone rouge avant d'y insérer le meuble (recommandé si la zone contient déjà des objets qui perturbent la génération).
+                                  </span>
+                                </label>
+                              )}
                             </>
                           )}
                         </div>
