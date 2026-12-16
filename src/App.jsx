@@ -549,7 +549,8 @@ export default function App() {
   const [furnitureConstraints, setFurnitureConstraints] = useState([]);
   const [furnitureCustomSpec, setFurnitureCustomSpec] = useState('');
   const [showFurnitureWorkshop, setShowFurnitureWorkshop] = useState(false);
-  const [preCleanZone, setPreCleanZone] = useState(false);
+  const [preCleanZone, setPreCleanZone] = useState(true);
+  const [zoneDimensions, setZoneDimensions] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [originalPreview, setOriginalPreview] = useState(null);
   const [generatedImage, setGeneratedImage] = useState(null);
@@ -721,7 +722,8 @@ export default function App() {
     setFurnitureConstraints([]);
     setFurnitureCustomSpec('');
     setShowFurnitureWorkshop(false);
-    setPreCleanZone(false);
+    setPreCleanZone(true);
+    setZoneDimensions('');
   };
 
   const detectRoomType = async () => {
@@ -1162,8 +1164,9 @@ export default function App() {
       const target = hasDrawing
         ? "exactly inside the red hand-drawn zone on the annotated image"
         : "in the most logical empty location in the scene";
-      const preClean = (preCleanZone && hasDrawing) ? ' FIRST, erase every existing object, furniture and clutter found inside the red zone and rebuild a clean empty base (floor, wall, counter) matching the surrounding materials. THEN insert the new furniture on this cleaned base.' : '';
-      customFurnitureClause = ` CUSTOM FURNITURE WORKSHOP (highest priority): Design and insert ${furnitureTemplate.prompt} ${target}.${preClean} ${fnParts.length ? 'Integrated features: ' + fnParts.join(', ') + '.' : ''} ${cstParts.length ? 'Form and layout constraints: ' + cstParts.join('; ') + '.' : ''}${specPart} The furniture must look photorealistic, built-in, perfectly scaled to the real dimensions visible in the photo, and must RESPECT every existing element (walls, windows, appliances, people seating, circulation).`;
+      const preClean = (preCleanZone && hasDrawing) ? ' CRITICAL PRE-STEP — DEMOLITION: Every existing cabinet, panel, drawer, appliance, shelf, dish, basket and object currently visible INSIDE the red zone must be completely DELETED and REMOVED from the image. Treat the red zone as an empty rectangular alcove carved into the structure, with bare clean surfaces (floor, back wall, side walls, underside of the countertop above) matching the surrounding materials. Do NOT keep any pre-existing furniture inside the zone. THEN, on this empty clean alcove, build the new furniture described below.' : '';
+      const dimPart = zoneDimensions.trim() ? ` The red zone measures approximately ${zoneDimensions.trim()} — scale the new furniture to exactly fit these real-world dimensions.` : '';
+      customFurnitureClause = ` CUSTOM FURNITURE WORKSHOP (highest priority): Design and insert ${furnitureTemplate.prompt} ${target}.${preClean}${dimPart} ${fnParts.length ? 'Integrated features: ' + fnParts.join(', ') + '.' : ''} ${cstParts.length ? 'Form and layout constraints: ' + cstParts.join('; ') + '.' : ''}${specPart} The furniture must look photorealistic, built-in, perfectly scaled to the real dimensions visible in the photo, and must RESPECT every existing element outside the zone (walls, windows, appliances, people seating, circulation).`;
     }
 
     const imageData = originalPreview.split(',')[1];
@@ -1238,13 +1241,13 @@ export default function App() {
       // 4 appels simultanés font échouer 2 variantes (429 rate limit). On
       // garde la parallélisation mais par lots de 2 pour laisser le quota
       // se libérer entre les batchs.
+      // Mode séquentiel : 1 variante à la fois, 3s de pause entre chaque.
+      // Plus lent (~30s total) mais zéro 429/503 même sur quota projet bas.
       const results = [];
-      for (let i = 0; i < VARIANT_COUNT; i += 2) {
-        if (i > 0) await new Promise(r => setTimeout(r, 2500));
-        const batch = [];
-        for (let j = i; j < Math.min(i + 2, VARIANT_COUNT); j++) batch.push(runVariant(j));
-        const r = await Promise.all(batch);
-        results.push(...r);
+      for (let i = 0; i < VARIANT_COUNT; i++) {
+        if (i > 0) await new Promise(r => setTimeout(r, 3000));
+        const r = await runVariant(i);
+        results.push(r);
       }
       const successes = results.filter(Boolean);
 
@@ -1867,7 +1870,18 @@ export default function App() {
                                 </div>
                               </div>
                               <div>
-                                <p className="text-[9px] font-bold uppercase text-slate-500 tracking-wider mb-1.5">4. Précisions libres (optionnel)</p>
+                                <p className="text-[9px] font-bold uppercase text-slate-500 tracking-wider mb-1.5">4. Dimensions réelles de la zone (optionnel)</p>
+                                <input
+                                  type="text"
+                                  value={zoneDimensions}
+                                  onChange={e => setZoneDimensions(e.target.value)}
+                                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-[11px] outline-none focus:ring-2 focus:ring-amber-500/20"
+                                  placeholder="Ex: 2 m de largeur × 2,50 m de longueur × 90 cm de hauteur"
+                                />
+                                <p className="text-[9px] text-slate-500 mt-1">Aide l'IA à bien dimensionner le meuble.</p>
+                              </div>
+                              <div>
+                                <p className="text-[9px] font-bold uppercase text-slate-500 tracking-wider mb-1.5">5. Précisions libres (optionnel)</p>
                                 <textarea
                                   value={furnitureCustomSpec}
                                   onChange={e => setFurnitureCustomSpec(e.target.value)}
