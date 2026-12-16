@@ -441,6 +441,100 @@ const ROOM_LABELS = {
 
 const DETECT_ROOM_PROMPT = `Tu analyses une photo d'intérieur ou d'extérieur immobilier. Réponds par UN SEUL mot parmi cette liste exacte : salon, cuisine, chambre, salle-de-bain, bureau, salle-a-manger, entree, exterieur, autre. Rien d'autre, aucune explication, aucune ponctuation.`;
 
+// Atelier Mobilier : templates de meubles sur mesure par pièce, à construire
+// dans une zone dessinée par l'utilisateur sur la photo. Chaque template a :
+// - `label` FR (UI)
+// - `prompt` EN (segment Gemini décrivant le meuble à construire)
+// Les fonctions à intégrer et les contraintes de forme viennent de deux
+// dictionnaires séparés et s'ajoutent au prompt.
+const CUSTOM_FURNITURE_BY_ROOM = {
+  cuisine: [
+    { id: 'cf-island-base', label: 'Meuble sous îlot central', prompt: 'a custom built-in cabinet integrated under the kitchen island / breakfast bar countertop' },
+    { id: 'cf-under-counter', label: 'Meuble sous plan de travail', prompt: 'a custom built-in cabinet under the main kitchen countertop' },
+    { id: 'cf-column', label: 'Colonne rangement', prompt: 'a tall built-in storage column against the wall' },
+    { id: 'cf-pantry', label: 'Garde-manger intégré', prompt: 'a built-in pantry cabinet' },
+    { id: 'cf-bar', label: 'Bar / coin repas', prompt: 'a built-in bar counter with integrated storage' },
+  ],
+  salon: [
+    { id: 'cf-tv-wall', label: 'Meuble TV mural', prompt: 'a custom built-in media wall unit with integrated TV spot' },
+    { id: 'cf-library-wall', label: 'Bibliothèque murale', prompt: 'a floor-to-ceiling built-in bookshelf wall' },
+    { id: 'cf-sideboard', label: 'Buffet bas', prompt: 'a long low built-in sideboard against the wall' },
+    { id: 'cf-bench-storage', label: 'Banc coffre', prompt: 'a built-in bench with hidden storage underneath' },
+    { id: 'cf-cornerdesk', label: 'Bureau d’angle intégré', prompt: 'a built-in corner desk unit' },
+  ],
+  chambre: [
+    { id: 'cf-headboard-storage', label: 'Tête de lit avec rangement', prompt: 'a built-in headboard with integrated shelves and storage on both sides' },
+    { id: 'cf-closet', label: 'Dressing intégré', prompt: 'a full built-in wardrobe / walk-in closet along the wall' },
+    { id: 'cf-desk-nook', label: 'Bureau en niche', prompt: 'a built-in desk nook with shelves above' },
+    { id: 'cf-under-window', label: 'Banquette sous fenêtre', prompt: 'a built-in window seat with storage underneath' },
+  ],
+  'salle-de-bain': [
+    { id: 'cf-vanity', label: 'Meuble vasque sur mesure', prompt: 'a custom built-in vanity unit with integrated sink and storage' },
+    { id: 'cf-niches', label: 'Niches de rangement', prompt: 'built-in recessed storage niches in the walls' },
+    { id: 'cf-linen', label: 'Colonne à linge', prompt: 'a tall built-in linen storage column' },
+  ],
+  bureau: [
+    { id: 'cf-wall-desk', label: 'Bureau mural intégré', prompt: 'a custom wall-mounted built-in desk' },
+    { id: 'cf-shelves-wall', label: 'Mur d’étagères', prompt: 'a floor-to-ceiling wall of built-in shelves' },
+    { id: 'cf-cabinet', label: 'Meuble bas de rangement', prompt: 'a low built-in storage cabinet' },
+  ],
+  'salle-a-manger': [
+    { id: 'cf-buffet', label: 'Buffet encastré', prompt: 'a long built-in sideboard / buffet along the wall' },
+    { id: 'cf-wine', label: 'Cave à vin intégrée', prompt: 'a built-in wine storage cabinet' },
+    { id: 'cf-bench-dining', label: 'Banquette intégrée', prompt: 'a built-in banquette seating along the wall' },
+  ],
+  entree: [
+    { id: 'cf-entry-storage', label: 'Vestiaire sur mesure', prompt: 'a custom built-in entryway unit with coat hooks, bench and shoe storage' },
+    { id: 'cf-shoe-wall', label: 'Mur à chaussures', prompt: 'a built-in shoe storage wall' },
+  ],
+  exterieur: [
+    { id: 'cf-outdoor-kitchen', label: 'Cuisine d’été', prompt: 'a built-in outdoor summer kitchen with countertop and grill' },
+    { id: 'cf-planter-bench', label: 'Banc jardinière', prompt: 'a built-in bench with integrated planters' },
+    { id: 'cf-pool-bar', label: 'Bar de piscine', prompt: 'a built-in poolside bar counter' },
+  ],
+  autre: [
+    { id: 'cf-generic-cabinet', label: 'Meuble sur mesure', prompt: 'a custom built-in cabinet' },
+    { id: 'cf-generic-shelves', label: 'Étagères intégrées', prompt: 'custom built-in shelving' },
+    { id: 'cf-generic-bench', label: 'Banc intégré', prompt: 'a built-in bench with storage' },
+  ],
+};
+
+// Fonctions / équipements à intégrer dans le meuble (multi-sélection).
+const FURNITURE_FUNCTIONS = [
+  { id: 'ff-fridge-drawer', label: 'Réfrigérateur tiroir', prompt: 'with a built-in refrigerator drawer' },
+  { id: 'ff-freezer-drawer', label: 'Congélateur tiroir', prompt: 'with a built-in freezer drawer' },
+  { id: 'ff-dishwasher', label: 'Lave-vaisselle', prompt: 'with an integrated dishwasher' },
+  { id: 'ff-wine-cooler', label: 'Cave à vin', prompt: 'with a built-in wine cooler' },
+  { id: 'ff-oven', label: 'Four encastré', prompt: 'with a built-in oven' },
+  { id: 'ff-microwave', label: 'Micro-ondes', prompt: 'with a built-in microwave' },
+  { id: 'ff-trash', label: 'Poubelle tri', prompt: 'with integrated sorting bins' },
+  { id: 'ff-drawers', label: 'Tiroirs rangement', prompt: 'with multiple storage drawers' },
+  { id: 'ff-shelves-inside', label: 'Étagères', prompt: 'with internal shelves' },
+  { id: 'ff-doors-pull', label: 'Portes battantes', prompt: 'with hinged doors' },
+  { id: 'ff-doors-slide', label: 'Portes coulissantes', prompt: 'with sliding doors' },
+  { id: 'ff-sink', label: 'Évier intégré', prompt: 'with an integrated sink' },
+  { id: 'ff-charging', label: 'Prises / recharge', prompt: 'with integrated power outlets and USB charging' },
+  { id: 'ff-lighting', label: 'Éclairage LED', prompt: 'with integrated LED strip lighting' },
+  { id: 'ff-books', label: 'Espace livres', prompt: 'with open shelves for books' },
+  { id: 'ff-tv-slot', label: 'Emplacement TV', prompt: 'with a dedicated TV slot' },
+];
+
+// Contraintes de forme / implantation du meuble (multi-sélection).
+const FURNITURE_CONSTRAINTS = [
+  { id: 'fc-recessed', label: 'En renfoncement', prompt: 'the furniture must be recessed INTO the structure, flush with the outer surface, so it does not protrude and does not reduce usable space in front' },
+  { id: 'fc-no-blocking-seats', label: 'Ne gêne pas les sièges', prompt: 'critical: the furniture MUST NOT block, touch or reduce leg room for the existing chairs / stools / seating already visible in the photo; keep the current seating fully usable with clear leg space' },
+  { id: 'fc-side-access-right', label: 'Accès latéral droit', prompt: 'drawers, doors or appliances open on the RIGHT side of the unit, never on the front facing the seating' },
+  { id: 'fc-side-access-left', label: 'Accès latéral gauche', prompt: 'drawers, doors or appliances open on the LEFT side of the unit, never on the front facing the seating' },
+  { id: 'fc-back-access', label: 'Accès par l’arrière', prompt: 'drawers and doors open on the BACK side of the unit, opposite to the seating' },
+  { id: 'fc-floor-to-ceiling', label: 'Du sol au plafond', prompt: 'the unit runs from floor to ceiling' },
+  { id: 'fc-floating', label: 'Suspendu', prompt: 'the unit is wall-mounted and floating, with visible floor underneath' },
+  { id: 'fc-match-existing', label: 'Assorti à l’existant', prompt: 'materials, color and finish must match the existing furniture already visible in the photo' },
+  { id: 'fc-contrast', label: 'En contraste', prompt: 'the unit uses a contrasting material or color to stand out from the existing furniture' },
+  { id: 'fc-minimal-depth', label: 'Profondeur réduite', prompt: 'keep the depth minimal, as thin as possible to maximize free space' },
+  { id: 'fc-full-depth', label: 'Pleine profondeur', prompt: 'use the full available depth of the space' },
+  { id: 'fc-preserve-path', label: 'Préserver circulation', prompt: 'keep the main walking path through the room completely free and unobstructed' },
+];
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [mode, setMode] = useState('interior');
@@ -450,6 +544,11 @@ export default function App() {
   const [showRefineModal, setShowRefineModal] = useState(false);
   const [detectedRoom, setDetectedRoom] = useState(null);
   const [isDetectingRoom, setIsDetectingRoom] = useState(false);
+  const [customFurnitureType, setCustomFurnitureType] = useState(null);
+  const [furnitureFunctions, setFurnitureFunctions] = useState([]);
+  const [furnitureConstraints, setFurnitureConstraints] = useState([]);
+  const [furnitureCustomSpec, setFurnitureCustomSpec] = useState('');
+  const [showFurnitureWorkshop, setShowFurnitureWorkshop] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [originalPreview, setOriginalPreview] = useState(null);
   const [generatedImage, setGeneratedImage] = useState(null);
@@ -616,6 +715,11 @@ export default function App() {
     setStyleId(null);
     setRefineChips([]);
     setDetectedRoom(null);
+    setCustomFurnitureType(null);
+    setFurnitureFunctions([]);
+    setFurnitureConstraints([]);
+    setFurnitureCustomSpec('');
+    setShowFurnitureWorkshop(false);
   };
 
   const detectRoomType = async () => {
@@ -1039,6 +1143,24 @@ export default function App() {
       ? ` Must include: ${activeChips.map(c => c.prompt).join('; ')}.`
       : "";
 
+    // Atelier Mobilier : si un meuble sur mesure est demandé, on construit
+    // une clause très directive qui cible la zone dessinée en rouge
+    // (ou décrit la zone textuellement si pas de dessin).
+    const roomKey = detectedRoom || 'autre';
+    const furnitureTemplate = customFurnitureType
+      ? (CUSTOM_FURNITURE_BY_ROOM[roomKey] || CUSTOM_FURNITURE_BY_ROOM.autre).find(f => f.id === customFurnitureType)
+      : null;
+    let customFurnitureClause = "";
+    if (furnitureTemplate && objective === 'furnish') {
+      const fnParts = FURNITURE_FUNCTIONS.filter(f => furnitureFunctions.includes(f.id)).map(f => f.prompt);
+      const cstParts = FURNITURE_CONSTRAINTS.filter(c => furnitureConstraints.includes(c.id)).map(c => c.prompt);
+      const specPart = furnitureCustomSpec.trim() ? ` Additional spec from the client: "${furnitureCustomSpec.trim()}".` : '';
+      const target = hasDrawing
+        ? "exactly inside the red hand-drawn zone on the annotated image"
+        : "in the most logical empty location in the scene";
+      customFurnitureClause = ` CUSTOM FURNITURE WORKSHOP (highest priority): Design and insert ${furnitureTemplate.prompt} ${target}. ${fnParts.length ? 'Integrated features: ' + fnParts.join(', ') + '.' : ''} ${cstParts.length ? 'Form and layout constraints: ' + cstParts.join('; ') + '.' : ''}${specPart} The furniture must look photorealistic, built-in, perfectly scaled to the real dimensions visible in the photo, and must RESPECT every existing element (walls, windows, appliances, people seating, circulation).`;
+    }
+
     const imageData = originalPreview.split(',')[1];
     const mimeType = selectedFile.type;
     const referenceImagesPayload = referenceImages.map(r => ({
@@ -1075,7 +1197,7 @@ export default function App() {
       const renderClause = isFloorplan
         ? " Rendering: clean flat 2D top-down floor-plan style, orthographic, crisp lines."
         : " Photography: Professional architectural style, 8k, sharp focus.";
-      const fullPrompt = `${objectiveInstruction}. Context: ${contextPrefix}.${styleClause}${refClause}${zoneClause} Design details: ${finalDetails}.${chipsClause}${hint}${lockClause}${preservation}${renderClause} Output: ONLY the transformed image, without text.`;
+      const fullPrompt = `${objectiveInstruction}. Context: ${contextPrefix}.${styleClause}${refClause}${zoneClause} Design details: ${finalDetails}.${chipsClause}${customFurnitureClause}${hint}${lockClause}${preservation}${renderClause} Output: ONLY the transformed image, without text.`;
       try {
         const res = await fetch('/api/generate', {
           method: 'POST',
@@ -1637,6 +1759,121 @@ export default function App() {
                     )}
                   </div>
                 )}
+
+                {mode === 'interior' && objective === 'furnish' && originalPreview && (() => {
+                  const roomKey = detectedRoom || 'autre';
+                  const templates = CUSTOM_FURNITURE_BY_ROOM[roomKey] || CUSTOM_FURNITURE_BY_ROOM.autre;
+                  const workshopActive = !!customFurnitureType;
+                  return (
+                    <div className="space-y-2 border border-amber-200 bg-amber-50/40 rounded-2xl p-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-black uppercase text-amber-700 tracking-wider flex items-center gap-1.5">
+                          🛠️ Meuble sur mesure
+                          {workshopActive && <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[8px]">ACTIF</span>}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setShowFurnitureWorkshop(v => !v)}
+                          className="text-[10px] font-bold text-amber-700 hover:text-amber-900"
+                        >
+                          {showFurnitureWorkshop ? 'Fermer' : (workshopActive ? 'Modifier' : 'Ouvrir l’atelier')}
+                        </button>
+                      </div>
+                      {workshopActive && !showFurnitureWorkshop && (
+                        <p className="text-[10px] text-amber-800">
+                          {templates.find(t => t.id === customFurnitureType)?.label} · {furnitureFunctions.length} fonction{furnitureFunctions.length > 1 ? 's' : ''} · {furnitureConstraints.length} contrainte{furnitureConstraints.length > 1 ? 's' : ''}
+                        </p>
+                      )}
+                      {showFurnitureWorkshop && (
+                        <div className="space-y-3 pt-1">
+                          <div>
+                            <p className="text-[9px] font-bold uppercase text-slate-500 tracking-wider mb-1.5">1. Type de meuble ({ROOM_LABELS[roomKey] || 'Générique'})</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {templates.map(t => {
+                                const active = customFurnitureType === t.id;
+                                return (
+                                  <button
+                                    key={t.id}
+                                    type="button"
+                                    onClick={() => setCustomFurnitureType(active ? null : t.id)}
+                                    className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition-all ${
+                                      active
+                                        ? 'bg-amber-600 border-amber-600 text-white shadow-sm'
+                                        : 'bg-white border-amber-200 text-amber-800 hover:border-amber-400'
+                                    }`}
+                                  >
+                                    {active ? '✓ ' : '+ '}{t.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          {customFurnitureType && (
+                            <>
+                              <div>
+                                <p className="text-[9px] font-bold uppercase text-slate-500 tracking-wider mb-1.5">2. Fonctions à intégrer</p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {FURNITURE_FUNCTIONS.map(f => {
+                                    const active = furnitureFunctions.includes(f.id);
+                                    return (
+                                      <button
+                                        key={f.id}
+                                        type="button"
+                                        onClick={() => setFurnitureFunctions(prev => active ? prev.filter(id => id !== f.id) : [...prev, f.id])}
+                                        className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition-all ${
+                                          active
+                                            ? 'bg-amber-600 border-amber-600 text-white shadow-sm'
+                                            : 'bg-white border-slate-200 text-slate-700 hover:border-amber-400'
+                                        }`}
+                                      >
+                                        {active ? '✓ ' : '+ '}{f.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <p className="text-[9px] font-bold uppercase text-slate-500 tracking-wider mb-1.5">3. Contraintes de forme</p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {FURNITURE_CONSTRAINTS.map(c => {
+                                    const active = furnitureConstraints.includes(c.id);
+                                    return (
+                                      <button
+                                        key={c.id}
+                                        type="button"
+                                        onClick={() => setFurnitureConstraints(prev => active ? prev.filter(id => id !== c.id) : [...prev, c.id])}
+                                        className={`px-2.5 py-1 rounded-full border text-[10px] font-bold transition-all ${
+                                          active
+                                            ? 'bg-amber-600 border-amber-600 text-white shadow-sm'
+                                            : 'bg-white border-slate-200 text-slate-700 hover:border-amber-400'
+                                        }`}
+                                      >
+                                        {active ? '✓ ' : '+ '}{c.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <p className="text-[9px] font-bold uppercase text-slate-500 tracking-wider mb-1.5">4. Précisions libres (optionnel)</p>
+                                <textarea
+                                  value={furnitureCustomSpec}
+                                  onChange={e => setFurnitureCustomSpec(e.target.value)}
+                                  className="w-full h-16 p-2.5 bg-white border border-slate-200 rounded-xl text-[11px] outline-none focus:ring-2 focus:ring-amber-500/20 resize-none"
+                                  placeholder="Ex: Le congélateur tiroir sort sur la droite de la table, le reste est du rangement fermé..."
+                                />
+                              </div>
+                              <div className={`flex items-center gap-2 text-[10px] font-bold ${hasDrawing ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                <span>{hasDrawing ? '✓' : '⚠'}</span>
+                                <span>{hasDrawing ? 'Zone cible dessinée — le meuble sera inséré dedans.' : 'Conseil : dessine la zone exacte où placer le meuble (bouton « Dessiner la zone » au-dessus de la photo).'}</span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 {(REFINE_CATEGORIES_BY_OBJECTIVE[objective] || []).length > 0 && (() => {
                   const allChips = flattenChips(objective);
                   const quickIds = QUICK_CHIP_IDS_BY_OBJECTIVE[objective] || [];
